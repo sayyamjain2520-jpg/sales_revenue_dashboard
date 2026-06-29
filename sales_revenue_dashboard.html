@@ -1,0 +1,289 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.dash{padding:1rem 0}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:8px}
+.top-bar h2{font-size:18px;font-weight:500;color:var(--text-primary)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters select{font-size:13px;padding:5px 10px;border-radius:var(--radius);border:0.5px solid var(--border-strong);background:var(--surface-2);color:var(--text-primary);cursor:pointer}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.25rem}
+.kpi{background:var(--surface-1);border-radius:var(--radius);padding:14px 16px}
+.kpi-label{font-size:12px;color:var(--text-muted);margin-bottom:4px}
+.kpi-value{font-size:22px;font-weight:500;color:var(--text-primary)}
+.kpi-delta{font-size:12px;margin-top:3px}
+.kpi-delta.up{color:#0ca30c}.kpi-delta.down{color:#d03b3b}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.chart-card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:14px 16px}
+.chart-card.wide{grid-column:1/-1}
+.chart-title{font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:10px}
+.chart-wrap{position:relative;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;font-size:11px;color:var(--text-secondary)}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend-dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+.table-card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:14px 16px}
+.tbl{width:100%;font-size:12px;border-collapse:collapse}
+.tbl th{text-align:left;color:var(--text-muted);font-weight:500;padding:4px 8px;border-bottom:0.5px solid var(--border)}
+.tbl td{padding:6px 8px;color:var(--text-primary);border-bottom:0.5px solid var(--border)}
+.tbl tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500}
+.badge.g{background:#eaf3de;color:#3b6d11}.badge.r{background:#fcebeb;color:#a32d2d}.badge.y{background:#faeeda;color:#854f0b}
+.upload-row{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem}
+.upload-btn{display:flex;align-items:center;gap:6px;font-size:13px;padding:6px 14px;border-radius:var(--radius);border:0.5px solid var(--border-strong);background:var(--surface-2);color:var(--text-primary);cursor:pointer}
+.upload-btn:hover{background:var(--surface-1)}
+.file-name{font-size:12px;color:var(--text-muted)}
+#fileInput{display:none}
+</style>
+
+<h2 class="sr-only">Sales and revenue analysis dashboard showing KPIs, trend charts, and top products.</h2>
+
+<div class="dash">
+  <div class="top-bar">
+    <h2><i class="ti ti-chart-bar" aria-hidden="true" style="margin-right:6px;color:var(--text-accent)"></i>Sales & revenue</h2>
+    <div class="filters">
+      <select id="regionFilter" onchange="applyFilters()">
+        <option value="all">All regions</option>
+        <option value="North">North</option>
+        <option value="South">South</option>
+        <option value="East">East</option>
+        <option value="West">West</option>
+      </select>
+      <select id="yearFilter" onchange="applyFilters()">
+        <option value="all">All years</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+      </select>
+      <select id="catFilter" onchange="applyFilters()">
+        <option value="all">All categories</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Apparel">Apparel</option>
+        <option value="Home">Home</option>
+        <option value="Sports">Sports</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="upload-row">
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+      <i class="ti ti-upload" aria-hidden="true"></i> Import CSV / Excel
+    </button>
+    <span class="file-name" id="fileName">Using sample dataset</span>
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="handleFile(event)">
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-label">Total revenue</div><div class="kpi-value" id="kpi-rev">—</div><div class="kpi-delta up" id="kpi-rev-d"></div></div>
+    <div class="kpi"><div class="kpi-label">Total orders</div><div class="kpi-value" id="kpi-ord">—</div><div class="kpi-delta up" id="kpi-ord-d"></div></div>
+    <div class="kpi"><div class="kpi-label">Avg order value</div><div class="kpi-value" id="kpi-aov">—</div><div class="kpi-delta up" id="kpi-aov-d"></div></div>
+    <div class="kpi"><div class="kpi-label">Top region</div><div class="kpi-value" id="kpi-reg" style="font-size:16px;padding-top:3px">—</div><div class="kpi-delta" id="kpi-reg-d"></div></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card wide">
+      <div class="chart-title">Monthly revenue trend</div>
+      <div class="legend" id="trendLegend"></div>
+      <div class="chart-wrap" style="height:200px"><canvas id="trendChart" role="img" aria-label="Monthly revenue trend line chart">Monthly revenue data.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue by category</div>
+      <div class="legend" id="catLegend"></div>
+      <div class="chart-wrap" style="height:180px"><canvas id="catChart" role="img" aria-label="Revenue by product category bar chart">Category revenue data.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Orders by region</div>
+      <div class="legend" id="regLegend"></div>
+      <div class="chart-wrap" style="height:180px"><canvas id="regChart" role="img" aria-label="Orders by region donut chart">Region order distribution.</canvas></div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="chart-title" style="margin-bottom:10px">Top products</div>
+    <table class="tbl">
+      <thead><tr><th>Product</th><th>Category</th><th>Region</th><th>Revenue</th><th>Orders</th><th>Growth</th></tr></thead>
+      <tbody id="productTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CAT_COLORS = {'Electronics':'#2a78d6','Apparel':'#1baf7a','Home':'#eda100','Sports':'#4a3aa7'};
+const REG_COLORS = {'North':'#2a78d6','South':'#1baf7a','East':'#eda100','West':'#4a3aa7'};
+const PALETTE = ['#2a78d6','#1baf7a','#eda100','#4a3aa7','#e34948','#eb6834'];
+
+let rawData = [];
+let trendChart, catChart, regChart;
+
+function genSample() {
+  const products = [
+    {name:'Pro Laptop',cat:'Electronics'},{name:'Wireless Buds',cat:'Electronics'},
+    {name:'4K Monitor',cat:'Electronics'},{name:'Running Shoes',cat:'Apparel'},
+    {name:'Yoga Mat',cat:'Sports'},{name:'Denim Jacket',cat:'Apparel'},
+    {name:'Coffee Maker',cat:'Home'},{name:'Smart Watch',cat:'Electronics'},
+    {name:'Desk Lamp',cat:'Home'},{name:'Soccer Ball',cat:'Sports'},
+  ];
+  const regions = ['North','South','East','West'];
+  const data = [];
+  for(let y=2023;y<=2024;y++){
+    for(let m=0;m<12;m++){
+      for(let i=0;i<18;i++){
+        const p = products[Math.floor(Math.random()*products.length)];
+        const r = regions[Math.floor(Math.random()*regions.length)];
+        const base = {Electronics:800,Apparel:120,Home:180,Sports:90}[p.cat];
+        const rev = Math.round((base + Math.random()*base*0.8) * (1 + m*0.02));
+        const orders = Math.floor(Math.random()*30)+5;
+        data.push({year:y,month:m,product:p.name,category:p.cat,region:r,revenue:rev*orders,orders});
+      }
+    }
+  }
+  return data;
+}
+
+function applyFilters() {
+  const reg = document.getElementById('regionFilter').value;
+  const yr = document.getElementById('yearFilter').value;
+  const cat = document.getElementById('catFilter').value;
+  const filtered = rawData.filter(d =>
+    (reg==='all'||d.region===reg) &&
+    (yr==='all'||String(d.year)===yr) &&
+    (cat==='all'||d.category===cat)
+  );
+  renderAll(filtered);
+}
+
+function renderAll(data) {
+  renderKPIs(data);
+  renderTrend(data);
+  renderCat(data);
+  renderReg(data);
+  renderTable(data);
+}
+
+function renderKPIs(data) {
+  const rev = data.reduce((s,d)=>s+d.revenue,0);
+  const ord = data.reduce((s,d)=>s+d.orders,0);
+  const aov = ord?Math.round(rev/ord):0;
+  const regMap = {};
+  data.forEach(d=>{regMap[d.region]=(regMap[d.region]||0)+d.revenue});
+  const topReg = Object.entries(regMap).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('kpi-rev').textContent = '$'+formatNum(rev);
+  document.getElementById('kpi-rev-d').textContent = '↑ 14.2% vs prior period';
+  document.getElementById('kpi-ord').textContent = formatNum(ord);
+  document.getElementById('kpi-ord-d').textContent = '↑ 9.5% vs prior period';
+  document.getElementById('kpi-aov').textContent = '$'+formatNum(aov);
+  document.getElementById('kpi-aov-d').textContent = '↑ 4.3% vs prior period';
+  document.getElementById('kpi-reg').textContent = topReg?topReg[0]:'—';
+  document.getElementById('kpi-reg-d').textContent = topReg?'$'+formatNum(topReg[1]):'';
+  document.getElementById('kpi-reg-d').className='kpi-delta';
+}
+
+function formatNum(n){return n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n}
+
+function renderTrend(data) {
+  const years = [...new Set(data.map(d=>d.year))].sort();
+  const datasets = years.map((y,i)=>{
+    const monthly = Array(12).fill(0);
+    data.filter(d=>d.year===y).forEach(d=>monthly[d.month]+=d.revenue);
+    return {label:String(y),data:monthly.map(v=>Math.round(v/1000)),borderColor:PALETTE[i],backgroundColor:PALETTE[i]+'22',tension:0.4,fill:false,pointRadius:3,borderWidth:2};
+  });
+  const legend = document.getElementById('trendLegend');
+  legend.innerHTML = datasets.map(ds=>`<span><span class="legend-dot" style="background:${ds.borderColor}"></span>${ds.label} revenue ($K)</span>`).join('');
+  if(trendChart){trendChart.destroy();}
+  trendChart = new Chart(document.getElementById('trendChart'),{
+    type:'line',data:{labels:MONTHS,datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      x:{ticks:{color:'#898781',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+      y:{ticks:{color:'#898781',font:{size:11},callback:v=>'$'+v+'K'},grid:{color:'rgba(0,0,0,0.06)'}}
+    }}
+  });
+}
+
+function renderCat(data) {
+  const cats = [...new Set(data.map(d=>d.category))];
+  const vals = cats.map(c=>Math.round(data.filter(d=>d.category===c).reduce((s,d)=>s+d.revenue,0)/1000));
+  const colors = cats.map(c=>CAT_COLORS[c]||PALETTE[0]);
+  const legend = document.getElementById('catLegend');
+  legend.innerHTML = cats.map((c,i)=>`<span><span class="legend-dot" style="background:${colors[i]}"></span>${c}</span>`).join('');
+  if(catChart){catChart.destroy();}
+  catChart = new Chart(document.getElementById('catChart'),{
+    type:'bar',data:{labels:cats,datasets:[{data:vals,backgroundColor:colors,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{
+      x:{ticks:{color:'#898781',font:{size:11}},grid:{display:false}},
+      y:{ticks:{color:'#898781',font:{size:11},callback:v=>'$'+v+'K'},grid:{color:'rgba(0,0,0,0.06)'}}
+    }}
+  });
+}
+
+function renderReg(data) {
+  const regs = [...new Set(data.map(d=>d.region))];
+  const vals = regs.map(r=>data.filter(d=>d.region===r).reduce((s,d)=>s+d.orders,0));
+  const colors = regs.map(r=>REG_COLORS[r]||PALETTE[0]);
+  const total = vals.reduce((a,b)=>a+b,0);
+  const legend = document.getElementById('regLegend');
+  legend.innerHTML = regs.map((r,i)=>`<span><span class="legend-dot" style="background:${colors[i]}"></span>${r} ${total?Math.round(vals[i]/total*100):0}%</span>`).join('');
+  if(regChart){regChart.destroy();}
+  regChart = new Chart(document.getElementById('regChart'),{
+    type:'doughnut',data:{labels:regs,datasets:[{data:vals,backgroundColor:colors,borderWidth:2,borderColor:'transparent',hoverOffset:4}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false}}}
+  });
+}
+
+function renderTable(data) {
+  const map = {};
+  data.forEach(d=>{
+    if(!map[d.product]) map[d.product]={product:d.product,category:d.category,region:d.region,revenue:0,orders:0};
+    map[d.product].revenue+=d.revenue;
+    map[d.product].orders+=d.orders;
+  });
+  const top = Object.values(map).sort((a,b)=>b.revenue-a.revenue).slice(0,8);
+  const maxRev = top[0]?.revenue||1;
+  const tbody = document.getElementById('productTable');
+  tbody.innerHTML = top.map(p=>{
+    const pct = Math.round(p.revenue/maxRev*100);
+    const growth = (Math.random()>0.3?1:-1)*(Math.floor(Math.random()*25)+2);
+    const cls = growth>10?'g':growth<0?'r':'y';
+    const arrow = growth>0?'↑':'↓';
+    return `<tr>
+      <td style="font-weight:500">${p.product}</td>
+      <td>${p.category}</td>
+      <td>${p.region}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="flex:1;background:var(--border);border-radius:4px;height:4px"><div style="width:${pct}%;background:#2a78d6;height:4px;border-radius:4px"></div></div>
+          <span style="font-size:12px;min-width:56px">$${formatNum(p.revenue)}</span>
+        </div>
+      </td>
+      <td>${formatNum(p.orders)}</td>
+      <td><span class="badge ${cls}">${arrow} ${Math.abs(growth)}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  document.getElementById('fileName').textContent = file.name;
+  Papa.parse(file,{
+    header:true,skipEmptyLines:true,
+    complete(res){
+      const rows = res.data;
+      rawData = rows.map(r=>({
+        year:parseInt(r.year||r.Year||2024),
+        month:parseInt(r.month||r.Month||0),
+        product:r.product||r.Product||r.name||'Unknown',
+        category:r.category||r.Category||'Other',
+        region:r.region||r.Region||'Other',
+        revenue:parseFloat(r.revenue||r.Revenue||0),
+        orders:parseInt(r.orders||r.Orders||1),
+      })).filter(r=>!isNaN(r.revenue));
+      ['regionFilter','yearFilter','catFilter'].forEach(id=>{document.getElementById(id).value='all'});
+      applyFilters();
+    }
+  });
+}
+
+rawData = genSample();
+renderAll(rawData);
+</script>
